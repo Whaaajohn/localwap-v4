@@ -1,0 +1,292 @@
+================================================================================
+ social-backend v4 — ENDPOINT REFERENCE
+ Generated from server.js, bot.js, lib/*, bots/* (no inventions).
+ Base URL (local):     http://localhost:4000
+ Auth header:          Authorization: Bearer <accessToken>
+ Bot scope header:     X-Bot-Token: <botToken>     (for /api/bot/* routes)
+ Admin bot key header: X-Admin-Bot-Key: <key>      (for sensitive bot routes)
+================================================================================
+
+LEGEND
+  [PUB]  public, no auth
+  [OPT]  authOptional (works logged-out, richer if logged in)
+  [REQ]  authRequired
+  [MOD]  modOrAdmin
+  [ADM]  adminOnly
+  [BOT]  botScope() guard, requires X-Bot-Token
+
+================================================================================
+ 0. SYSTEM
+================================================================================
+GET    /                                    [PUB]  Liveness banner ("social-backend v4 running").
+GET    /api/health                          [PUB]  { ok, version, crisis, uptime, users count }.
+GET    /api/version                         [PUB]  { version:4, name }.
+
+================================================================================
+ 1. AUTH
+================================================================================
+POST   /api/auth/signup                     [PUB]  Create account (Zod-validated). Returns { user, accessToken, refreshToken }.
+POST   /api/auth/login                      [PUB]  Username + password login. Returns tokens. Rate-limited 'auth'.
+POST   /api/auth/refresh                    [PUB]  Rotate access+refresh. Old refresh is invalidated.
+POST   /api/auth/logout                     [REQ]  Revoke refresh token for the current session.
+GET    /api/auth/me                         [REQ]  Current user profile (private fields included).
+
+================================================================================
+ 2. USERS / SOCIAL GRAPH
+================================================================================
+GET    /api/users/search?q=                 [OPT]  Username search (rate-limited 'search').
+GET    /api/users/:name                     [OPT]  Public profile.
+GET    /api/users/:name/followers           [OPT]  Followers list.
+GET    /api/users/:name/following           [OPT]  Following list.
+GET    /api/users/:name/badges              [PUB]  Badges array.
+POST   /api/users/:name/follow              [REQ]  Follow user (auto-accept or follow-request if private). Rate-limited.
+POST   /api/users/:name/unfollow            [REQ]  Unfollow.
+GET    /api/follow-requests/incoming        [REQ]  Pending requests TO me.
+GET    /api/follow-requests/outgoing        [REQ]  Pending requests FROM me.
+POST   /api/follow-requests/:fromName/accept[REQ]  Accept request.
+POST   /api/follow-requests/:fromName/reject[REQ]  Reject request.
+POST   /api/follow-requests/:toName/cancel  [REQ]  Cancel my outgoing request.
+POST   /api/users/:name/block               [REQ]  Block user. Emits user.blocked.
+POST   /api/users/:name/unblock             [REQ]  Unblock.
+POST   /api/users/:name/mute                [REQ]  Mute user (hide from feeds). Emits user.muted.
+POST   /api/users/:name/unmute              [REQ]  Unmute.
+POST   /api/users/:name/karma               [REQ]  Bump target karma by delta (-5..+5, no self-karma).
+
+================================================================================
+ 3. SETTINGS
+================================================================================
+GET    /api/settings                        [REQ]  My settings object.
+PATCH  /api/settings                        [REQ]  Merge-patch settings.
+POST   /api/users/me/title                  [REQ]  Set custom profile title (≤40 chars).
+
+================================================================================
+ 4. MEDIA / UPLOADS
+================================================================================
+POST   /api/media/upload                    [REQ]  Multipart "file" upload. Magic-byte MIME sniffed via lib/uploads.js.
+                                                   Stored in /uploads, served as static (7-day cache).
+
+================================================================================
+ 5. POSTS / COMMENTS / REACTIONS
+================================================================================
+POST   /api/posts                           [REQ]  Create post (Zod). Rate-limited 'post'. Emits post.created → bots.
+GET    /api/posts/:id                       [OPT]  Read post (404 if deleted).
+PATCH  /api/posts/:id                       [REQ]  Edit own post (or mod). Emits post.updated.
+DELETE /api/posts/:id                       [REQ]  Soft-delete. Emits post.deleted.
+POST   /api/posts/:id/react                 [REQ]  Add/toggle reaction emoji. Rate-limited.
+GET    /api/posts/:id/reactions             [PUB]  Reaction counts.
+POST   /api/posts/:id/comments              [REQ]  New comment (Zod). Rate-limited 'comment'.
+GET    /api/posts/:id/comments              [OPT]  Top-level comments.
+GET    /api/comments/:id/replies            [OPT]  Replies thread.
+PATCH  /api/comments/:id                    [REQ]  Edit own comment (or mod).
+DELETE /api/comments/:id                    [REQ]  Soft-delete.
+POST   /api/comments/:id/like               [REQ]  Like comment, returns count.
+POST   /api/comments/:id/report             [REQ]  Report comment. Emits report.created.
+
+================================================================================
+ 6. SEARCH & DISCOVERY
+================================================================================
+GET    /api/search?q=                       [OPT]  Cross-entity search (posts/users/hashtags). Rate-limited.
+GET    /api/search/history                  [REQ]  My recent queries.
+DELETE /api/search/history                  [REQ]  Clear my history.
+GET    /api/search/saved                    [REQ]  Saved searches.
+POST   /api/search/saved                    [REQ]  Save query.
+DELETE /api/search/saved/:id                [REQ]  Delete saved query.
+POST   /api/hashtags/:tag/follow            [REQ]  Follow hashtag.
+POST   /api/hashtags/:tag/unfollow          [REQ]  Unfollow hashtag.
+GET    /api/hashtags/trending               [PUB]  Top trending tags by recent post velocity.
+
+================================================================================
+ 7. FEEDS
+================================================================================
+GET    /api/feed                            [REQ]  Personalized following feed.
+GET    /api/feed/explore                    [OPT]  Public explore ranking.
+GET    /api/feed/hashtag/:tag               [OPT]  Posts for a hashtag.
+
+================================================================================
+ 8. COMMUNITIES
+================================================================================
+POST   /api/communities                     [REQ]  Create community (blocked during crisis).
+POST   /api/communities/:id/banner          [REQ]  Upload banner image.
+POST   /api/communities/:id/join            [REQ]  Join.
+POST   /api/communities/:id/leave           [REQ]  Leave.
+POST   /api/communities/:id/mods            [REQ]  Promote a user to mod (owner/admin only).
+DELETE /api/communities/:id/mods/:username  [REQ]  Demote mod.
+POST   /api/communities/:id/rules           [REQ]  Set rules array (≤40 entries).
+POST   /api/communities/:id/flairs          [REQ]  Set flairs array (≤30 entries).
+
+================================================================================
+ 9. SERVERS / CHANNELS / INVITES / WEBHOOKS
+================================================================================
+POST   /api/servers                         [REQ]  Create server (blocked in crisis). Zod schema.
+GET    /api/servers/:id                     [OPT]  Server info.
+GET    /api/servers/:id/settings            [PUB]  Server settings (slowMode, defaultRole, maxChannels).
+PATCH  /api/servers/:id/settings            [REQ]  Patch server settings (owner/mod/admin).
+POST   /api/servers/:id/banner              [REQ]  Upload banner.
+POST   /api/servers/:id/icon                [REQ]  Upload icon.
+POST   /api/servers/:id/channels            [REQ]  Create channel (text/voice). Emits channel.created.
+POST   /api/channels/:id/slow-mode          [REQ]  Set per-channel slow-mode seconds (0–3600).
+POST   /api/servers/:id/invites             [REQ]  Create invite code (TTL ≤ 30 days).
+POST   /api/invites/:code/accept            [REQ]  Accept invite, joins server.
+POST   /api/servers/:id/webhooks            [REQ]  Create channel webhook (returns id+token).
+POST   /api/webhooks/:id/:token             [PUB]  External webhook → posts a message in target channel.
+GET    /api/servers/:id/mods                [PUB]  Server mods.
+POST   /api/servers/:id/mods                [REQ]  Add mod (owner/admin).
+DELETE /api/servers/:id/mods/:username      [REQ]  Remove mod.
+
+================================================================================
+10. CHANNEL MESSAGES
+================================================================================
+POST   /api/channels/:id/messages           [REQ]  Send message. Rate-limited 'message'. Emits message.created.
+GET    /api/channels/:id/messages           [REQ]  Last 200 messages (chronological).
+PATCH  /api/messages/:id                    [REQ]  Edit own message (or mod).
+DELETE /api/messages/:id                    [REQ]  Soft-delete.
+POST   /api/messages/:id/pin                [MOD]  Toggle pin.
+
+================================================================================
+11. DIRECT MESSAGES
+================================================================================
+POST   /api/dms/:username                   [REQ]  Send DM. Rate-limited 'dm'.
+GET    /api/dms/:username                   [REQ]  Thread with that user.
+GET    /api/dms                             [REQ]  Inbox (latest message per thread).
+
+================================================================================
+12. MODERATION
+================================================================================
+GET    /api/moderation/categories           [PUB]  Allowed report categories.
+POST   /api/moderation/report               [REQ]  Submit report. Rate-limited. Feeds adminBot fusion.
+GET    /api/moderation/queue                [MOD]  Live queue.
+POST   /api/moderation/queue/triage         [MOD]  Mark report triaged.
+POST   /api/moderation/:id/resolve          [MOD]  Resolve report, append modLog. Emits report.resolved.
+GET    /api/moderation/log                  [MOD]  Last 500 mod-log entries.
+POST   /api/appeals                         [REQ]  File an appeal.
+GET    /api/appeals                         [MOD]  All appeals.
+POST   /api/appeals/:id/resolve             [MOD]  Resolve appeal.
+
+================================================================================
+13. CRISIS MODE (lib/crisisMode.js)
+================================================================================
+GET    /api/crisis/status                   [PUB]  { enabled, state }.
+POST   /api/crisis/enable                   [ADM]  Engage lockdown (TTL minutes optional). Disconnects sockets,
+                                                   rejects writes/uploads with 503, tightens rate limits.
+POST   /api/crisis/disable                  [ADM]  Lift lockdown (requires unlockKey if set).
+POST   /api/crisis/broadcast                [ADM]  System broadcast over Socket.IO (system.broadcast).
+
+================================================================================
+14. ADMIN — ACTIONS / OPS
+================================================================================
+GET    /api/admin/actions                   [MOD]  Last 200 admin actions (rollback metadata stripped).
+POST   /api/admin/do                        [REQ]  Perform action via confidence ladder (warn/mute/shadow/lock/ban).
+                                                   Used by adminBot fusion + manual mod calls.
+POST   /api/admin/broadcast                 [MOD]  Broadcast a message to all sockets.
+POST   /api/admin/notify-mods               [REQ]  Notify mod role channel (mods or X-Admin-Bot-Key).
+POST   /api/admin/users/:name/grant-mod     [ADM]  Promote to MOD role + badge.
+POST   /api/admin/users/:name/revoke-mod    [ADM]  Demote to USER role.
+GET    /api/admin/user-by-id/:id            [REQ]  Lookup by id (mod or admin-bot-key).
+GET    /api/admin/metrics                   [MOD]  Counters (events bus metrics, users, posts, messages, dms, reports, crisis).
+GET    /api/audit/recent                    [MOD]  Tail last 500 audit log lines (lib/audit.js JSONL files).
+
+================================================================================
+15. BOTS — REGISTRATION & RUNTIME
+================================================================================
+POST   /api/admin/bots/create               [REQ]  X-Admin-Bot-Key required. Provision a system bot account.
+POST   /api/bots                            [REQ]  User creates a bot (returns botId + bot token, scopes).
+GET    /api/bots                            [REQ]  My bots (admins see all).
+POST   /api/bots/:id/regenerate             [REQ]  Rotate bot token.
+POST   /api/bot/dm/:username                [REQ+BOT(DM)]    Bot sends DM under DM scope.
+GET    /api/bot/resolve/:id                 [REQ+BOT(READ)]  Bot looks up user by id.
+POST   /api/bot/flag                        [REQ]  Bot/mod/admin-bot-key flags content → triggers admin ladder.
+
+================================================================================
+16. XP / KARMA / LEADERBOARDS (lib/xpEngine.js)
+================================================================================
+GET    /api/xp/me                           [REQ]  My xp, level, streak, achievements, season points.
+GET    /api/xp/:userId                      [MOD]  Inspect any user.
+POST   /api/xp/award                        [REQ]  Award XP (mod/admin or admin-bot-key only enforced inside).
+POST   /api/xp/booster/redeem               [REQ]  Activate XP booster (multiplier × minutes).
+POST   /api/xp/streak/shield                [REQ]  Consume a streak shield.
+POST   /api/xp/prestige                     [REQ]  Prestige reset when threshold met.
+GET    /api/leaderboards/xp                 [PUB]  Top by total XP.
+GET    /api/leaderboards/karma              [PUB]  Top by karma.
+GET    /api/leaderboards/streak             [PUB]  Top by streak.
+GET    /api/leaderboards/season             [PUB]  Top by current season.
+
+================================================================================
+17. NOTIFICATIONS
+================================================================================
+GET    /api/notifications                   [REQ]  My notifications array.
+POST   /api/notifications/read              [REQ]  Mark all read.
+DELETE /api/notifications                   [REQ]  Clear all.
+DELETE /api/notifications/:id               [REQ]  Delete one.
+
+================================================================================
+18. REAL-TIME (Socket.IO, single io instance)
+================================================================================
+Connect with auth: { token: <accessToken> }.
+Rooms joined automatically:
+  user:<id>            personal events (DMs, notifications)
+  role:mod             mod broadcasts
+  ch:<channelId>       per-channel message stream (joinChannel emit)
+Server emits (config/events.js):
+  post.created  post.updated  post.deleted
+  comment.created  comment.updated  comment.deleted  comment.liked
+  message.created  message.updated  message.deleted  message.pinned
+  dm.created
+  follow.created  follow.requested  user.blocked  user.muted
+  community.created  server.created  channel.created  invite.created  invite.accepted
+  report.created  report.resolved  appeal.created  appeal.resolved
+  admin.action     xp.gained  xp.levelup  achievement.unlocked
+  crisis.enabled  crisis.disabled  emergency.broadcast  system.broadcast  system.notification
+Crisis mode forcibly disconnects non-admin sockets.
+
+================================================================================
+19. WHAT THE BOT SWARM DOES (bots/ — loaded by bot.js)
+================================================================================
+core/adminBot          Confidence fusion of signals → calls /api/admin/do with action ladder
+                       (warn → mute → shadow → channel-lock → temp ban → ban). Logs every action.
+core/guardBot          Scans posts/comments/messages/DMs for phish/dox/scam/profanity (lib/security/patterns.js).
+core/auditBot          Tails event bus, writes JSONL audit logs via lib/audit.js.
+core/backupAdminBot    Periodic backup of data store (lib/store.js → /backups).
+admin/crisisBot        Auto-enables crisis on raid/dox/spam-burst thresholds (config/crisis.js).
+admin/eventBot         Distributes normalized events to subscribers; metrics counters.
+analytics/analyticsBot Aggregates counts, leaderboards refresh, trending hashtags.
+automod/spamBot        Detects burst/flood, identical-text spam, link-farm posts.
+automod/reportBot      Fans incoming reports into moderation queue with priority.
+moderation/modBot      Standard mod actions (delete, lock, mute) on flagged content.
+moderation/toxicityBot Toxicity heuristic; raises confidence to adminBot.
+moderation/selfHarmBot Self-harm signals → safe-message + escalate to mods, never auto-public-action.
+moderation/shadowModBot Shadow-bans abusers (content visible only to author).
+raid/antiRaidBot       Detects rapid join/follow waves; raises lockdown signal.
+raid/lockdownBot       Applies channel/server lockdown when triggered.
+raid/raidBot           Cross-server raid pattern detection.
+security/doxBot        PII / dox detection (emails/phones/addresses).
+security/scamBot       Crypto/giveaway/impersonation scam classifier.
+security/verificationBot  Verifies new accounts via challenge before unlocking write scopes.
+social/welcomeBot      DMs new users, awards "first steps" achievement via xpEngine.
+utility/appealsBot     Triages /api/appeals, notifies mods.
+utility/ticketBot      Opens private mod tickets for sensitive cases.
+xp/xpBot               Listens to events → awards XP via lib/xpEngine.js (with cooldowns/anti-grind).
+xp/questBot            Daily/weekly quests, streak shields, season rollovers.
+_base/BaseBot          Heartbeat, retries, cooldowns, per-bot metrics, structured logging.
+
+================================================================================
+20. SECURITY MIDDLEWARE (always-on)
+================================================================================
+helmet (CSP), cors allowlist, cookie-parser, JSON 1mb / upload up to MAX_UPLOAD_MB.
+attachActor() — request actor context for audit.
+crisis.middleware() — 503 for writes/uploads when on; bypass for ADMIN role.
+limiter('global'|'auth'|'signup'|'post'|'comment'|'message'|'dm'|'reaction'|'follow'|'report'|'search'|'upload')
+  — config/ratelimits.js, tightens further in crisis mode.
+JWT access + rotating refresh (lib/security/jwt.js).
+Zod validators (lib/security/validators.js) on every write route.
+Pattern scanner (lib/security/patterns.js) feeds bots.
+envCheck (lib/security/envCheck.js) refuses to boot with weak/missing secrets.
+
+================================================================================
+21. RUN LOCALLY
+================================================================================
+1) cp .env.example .env  &&  edit secrets
+2) npm install
+3) node server.js              # API + sockets on :4000
+4) node bot.js                 # bot swarm connects to API
+5) ngrok http 4000             # expose to your frontend
+6) node tests/run.js           # run system.test.yaml end-to-end

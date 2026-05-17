@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>backend-v4 — Admin Panel</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header>
+  <h1>backend-v4 admin</h1>
+  <label>API base</label>
+  <input id="apiBase" type="text" size="38" value="http://localhost:3000" />
+  <button id="saveBase" class="secondary">save</button>
+  <button id="pingBtn" class="secondary">ping</button>
+  <span id="health" class="pill">offline</span>
+  <span id="crisis" class="pill">crisis: ?</span>
+  <span id="socket" class="pill">socket: -</span>
+  <span class="spacer"></span>
+  <span id="who" class="pill">guest</span>
+  <button id="logoutBtn" class="secondary">logout</button>
+</header>
+<nav id="tabs">
+  <button data-tab="login" class="active">Login</button>
+  <button data-tab="dashboard">Dashboard</button>
+  <button data-tab="moderation">Moderation</button>
+  <button data-tab="admin">Admin Actions</button>
+  <button data-tab="crisis">Crisis</button>
+  <button data-tab="users">Users</button>
+  <button data-tab="bots">Bots</button>
+  <button data-tab="xp">XP / Leaderboards</button>
+  <button data-tab="audit">Audit</button>
+  <button data-tab="events">Live Events</button>
+  <button data-tab="tester">Endpoint Tester</button>
+  <button data-tab="tests">System Tests</button>
+  <button data-tab="endpoints">Endpoint Reference</button>
+</nav>
+
+<main>
+
+<section id="tab-login" class="tab active">
+  <div class="card">
+    <h2>Login</h2>
+    <div class="row">
+      <input id="loginUser" type="text" placeholder="username" />
+      <input id="loginPass" type="password" placeholder="password" />
+      <button id="loginBtn">Login</button>
+      <button id="signupBtn" class="secondary">Sign up</button>
+    </div>
+    <p class="muted">Tokens are stored in localStorage under <code>bv4.*</code>. The panel auto-refreshes when the access token expires.</p>
+  </div>
+  <div class="card">
+    <h2>Manual token paste (optional)</h2>
+    <div class="row">
+      <input id="manualToken" type="text" placeholder="accessToken" size="60"/>
+      <button id="setTokenBtn" class="secondary">Use token</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Admin bot key (optional, for sensitive bot routes)</h2>
+    <div class="row">
+      <input id="adminBotKey" type="text" placeholder="X-Admin-Bot-Key value" size="60" />
+      <button id="saveBotKey" class="secondary">save</button>
+    </div>
+  </div>
+</section>
+
+<section id="tab-dashboard" class="tab">
+  <div class="grid3">
+    <div class="card"><h2>Health</h2><pre id="dashHealth">—</pre><button data-call="GET /api/health" class="secondary">refresh</button></div>
+    <div class="card"><h2>Version</h2><pre id="dashVersion">—</pre><button data-call="GET /api/version" class="secondary">refresh</button></div>
+    <div class="card"><h2>Metrics</h2><pre id="dashMetrics">requires mod</pre><button data-call="GET /api/admin/metrics" class="secondary">refresh</button></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>Trending hashtags</h2><pre id="dashTrending">—</pre><button data-call="GET /api/hashtags/trending" class="secondary">refresh</button></div>
+    <div class="card"><h2>Crisis status</h2><pre id="dashCrisis">—</pre><button data-call="GET /api/crisis/status" class="secondary">refresh</button></div>
+  </div>
+</section>
+
+<section id="tab-moderation" class="tab">
+  <div class="card">
+    <h2>Queue</h2>
+    <button id="modQueueRefresh" class="secondary">Refresh queue</button>
+    <table id="modQueue"><thead><tr><th>id</th><th>kind</th><th>target</th><th>by</th><th>category</th><th>state</th><th>at</th><th>actions</th></tr></thead><tbody></tbody></table>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>Recent mod log</h2><button data-call="GET /api/moderation/log" class="secondary">refresh</button><pre id="modLog">—</pre></div>
+    <div class="card"><h2>Appeals</h2><button data-call="GET /api/appeals" class="secondary">refresh</button><pre id="appealsBox">—</pre></div>
+  </div>
+  <div class="card">
+    <h2>Submit report (manual)</h2>
+    <div class="row">
+      <select id="repKind"><option>post</option><option>comment</option><option>message</option><option>user</option><option>dm</option></select>
+      <input id="repTarget" placeholder="target id"/>
+      <input id="repCat" placeholder="category"/>
+      <input id="repReason" placeholder="reason" size="40"/>
+      <button id="repSend">Report</button>
+    </div>
+  </div>
+</section>
+
+<section id="tab-admin" class="tab">
+  <div class="card">
+    <h2>Admin action ladder (POST /api/admin/do)</h2>
+    <div class="row">
+      <select id="aaAction">
+        <option>warn</option><option>mute</option><option>shadow</option>
+        <option>channel_lock</option><option>temp_ban</option><option>ban</option><option>unban</option>
+      </select>
+      <input id="aaTarget" placeholder="target username or id"/>
+      <input id="aaReason" placeholder="reason" size="40"/>
+      <input id="aaMinutes" placeholder="minutes (temp)" type="number" style="width:120px"/>
+      <button id="aaRun" class="danger">Execute</button>
+    </div>
+    <pre id="aaOut">—</pre>
+  </div>
+  <div class="card">
+    <h2>Recent admin actions</h2>
+    <button data-call="GET /api/admin/actions" class="secondary">refresh</button>
+    <pre id="aaList">—</pre>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>Broadcast (mods+)</h2>
+      <input id="bcMsg" placeholder="message" size="60"/>
+      <button id="bcSend">Send broadcast</button>
+      <pre id="bcOut" class="muted">—</pre>
+    </div>
+    <div class="card">
+      <h2>Notify mods</h2>
+      <input id="nmMsg" placeholder="message to mod channel" size="60"/>
+      <button id="nmSend">Notify</button>
+      <pre id="nmOut" class="muted">—</pre>
+    </div>
+  </div>
+</section>
+
+<section id="tab-crisis" class="tab">
+  <div class="card">
+    <h2>Crisis mode</h2>
+    <pre id="crisisState">—</pre>
+    <div class="row">
+      <input id="crisisTtl" type="number" placeholder="ttlMinutes" style="width:140px"/>
+      <input id="crisisReason" placeholder="reason" size="40"/>
+      <input id="crisisUnlock" placeholder="unlockKey (optional)" size="30"/>
+      <button id="crisisOn" class="danger">ENABLE crisis</button>
+      <button id="crisisOff" class="success">DISABLE crisis</button>
+    </div>
+    <hr/>
+    <h2>Emergency broadcast</h2>
+    <input id="ebMsg" size="60" placeholder="message"/>
+    <button id="ebSend" class="danger">Broadcast</button>
+  </div>
+</section>
+
+<section id="tab-users" class="tab">
+  <div class="card">
+    <h2>Search users</h2>
+    <div class="row"><input id="uQ" placeholder="username substring"/><button id="uSearch">Search</button></div>
+    <pre id="uResults">—</pre>
+  </div>
+  <div class="card">
+    <h2>Profile lookup</h2>
+    <div class="row"><input id="uName" placeholder="username"/><button id="uLoad">Load</button></div>
+    <pre id="uProfile">—</pre>
+  </div>
+  <div class="card">
+    <h2>Grant / revoke mod (admin)</h2>
+    <div class="row">
+      <input id="gmUser" placeholder="username"/>
+      <button id="gmGrant">Grant mod</button>
+      <button id="gmRevoke" class="danger">Revoke mod</button>
+    </div>
+    <pre id="gmOut" class="muted">—</pre>
+  </div>
+</section>
+
+<section id="tab-bots" class="tab">
+  <div class="card">
+    <h2>My bots</h2>
+    <button id="botsRefresh" class="secondary">refresh</button>
+    <pre id="botsList">—</pre>
+  </div>
+  <div class="card">
+    <h2>Create user bot</h2>
+    <div class="row">
+      <input id="botName" placeholder="name"/>
+      <input id="botScopes" placeholder="scopes csv (READ,DM,FLAG)" size="40"/>
+      <button id="botCreate">Create</button>
+    </div>
+    <pre id="botCreateOut">—</pre>
+  </div>
+  <div class="card">
+    <h2>Provision system bot (X-Admin-Bot-Key required)</h2>
+    <div class="row">
+      <input id="sysBotName" placeholder="name"/>
+      <input id="sysBotScopes" placeholder="scopes csv" size="40"/>
+      <button id="sysBotCreate" class="danger">Provision</button>
+    </div>
+    <pre id="sysBotOut">—</pre>
+  </div>
+</section>
+
+<section id="tab-xp" class="tab">
+  <div class="grid2">
+    <div class="card"><h2>My XP</h2><button data-call="GET /api/xp/me" class="secondary">refresh</button><pre id="xpMe">—</pre></div>
+    <div class="card"><h2>Inspect user XP (mod)</h2>
+      <div class="row"><input id="xpId" placeholder="userId"/><button id="xpLoad">Load</button></div>
+      <pre id="xpOther">—</pre>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>Leaderboard — XP</h2><button data-call="GET /api/leaderboards/xp" class="secondary">refresh</button><pre id="lbXp">—</pre></div>
+    <div class="card"><h2>Leaderboard — Karma</h2><button data-call="GET /api/leaderboards/karma" class="secondary">refresh</button><pre id="lbKarma">—</pre></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>Leaderboard — Streak</h2><button data-call="GET /api/leaderboards/streak" class="secondary">refresh</button><pre id="lbStreak">—</pre></div>
+    <div class="card"><h2>Leaderboard — Season</h2><button data-call="GET /api/leaderboards/season" class="secondary">refresh</button><pre id="lbSeason">—</pre></div>
+  </div>
+  <div class="card">
+    <h2>Award XP</h2>
+    <div class="row">
+      <input id="awUser" placeholder="userId"/>
+      <input id="awAmt" type="number" placeholder="amount"/>
+      <input id="awReason" placeholder="reason"/>
+      <button id="awGo">Award</button>
+    </div>
+    <pre id="awOut">—</pre>
+  </div>
+</section>
+
+<section id="tab-audit" class="tab">
+  <div class="card">
+    <h2>Audit tail</h2>
+    <button data-call="GET /api/audit/recent" class="secondary">refresh</button>
+    <pre id="auditOut">—</pre>
+  </div>
+</section>
+
+<section id="tab-events" class="tab">
+  <div class="card">
+    <h2>Socket.IO live event stream</h2>
+    <div class="row">
+      <button id="sockConnect">Connect</button>
+      <button id="sockDisconnect" class="secondary">Disconnect</button>
+      <input id="sockChannel" placeholder="channelId to join"/>
+      <button id="sockJoin" class="secondary">joinChannel</button>
+      <button id="sockClear" class="secondary">clear</button>
+    </div>
+    <p class="muted">Subscribes to all known events from config/events.js. Uses your access token.</p>
+    <div id="evLog" class="log"></div>
+  </div>
+</section>
+
+<section id="tab-tester" class="tab">
+  <div class="card">
+    <h2>Endpoint tester</h2>
+    <div class="row">
+      <select id="tMethod"><option>GET</option><option>POST</option><option>PATCH</option><option>DELETE</option><option>PUT</option></select>
+      <input id="tPath" placeholder="/api/..." size="60"/>
+      <button id="tRun">Send</button>
+    </div>
+    <p class="muted">Body (JSON, optional). Auth + content-type added automatically.</p>
+    <textarea id="tBody"></textarea>
+    <h2>Response</h2>
+    <pre id="tOut">—</pre>
+  </div>
+</section>
+
+<section id="tab-tests" class="tab">
+  <div class="card">
+    <h2>System tests (tests/system.test.yaml via /tests/run.js style)</h2>
+    <p class="muted">Runs the full E2E suite against the configured API base. Each step is reported below. The runner re-uses the YAML spec from the backend project; results are real.</p>
+    <div class="row">
+      <button id="testRunAll" class="success">Run all suites</button>
+      <button id="testHealth" class="secondary">Quick health</button>
+      <button id="testAuth" class="secondary">Auth round-trip</button>
+      <button id="testCrisis" class="secondary">Crisis gate</button>
+      <button id="testClear" class="secondary">clear</button>
+    </div>
+    <div id="testLog" class="log"></div>
+    <div class="row" style="margin-top:8px"><b>Total:</b><span id="tTot">0</span><b>Pass:</b><span id="tPass" style="color:#047857">0</span><b>Fail:</b><span id="tFail" style="color:#b91c1c">0</span></div>
+  </div>
+</section>
+
+<section id="tab-endpoints" class="tab">
+  <div class="card">
+    <h2>ENDPOINTS.txt</h2>
+    <button id="loadEndpoints" class="secondary">Load from backend folder</button>
+    <pre id="endpointsOut">Click "Load" — fetches /ENDPOINTS.txt next to this panel, or paste your own:</pre>
+    <textarea id="endpointsPaste" placeholder="paste reference here"></textarea>
+  </div>
+</section>
+
+</main>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
